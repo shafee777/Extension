@@ -6,7 +6,7 @@ const transitions: Record<TaskState, TaskState[]> = {
   knowledge_lookup: ['generating', 'filling', 'validating', 'needs_user', 'paused', 'cancelled'], generating: ['filling', 'needs_user', 'paused', 'cancelled'],
   filling: ['validating', 'needs_user', 'paused', 'cancelled'], validating: ['ready_for_review', 'mapping', 'needs_user', 'paused', 'cancelled'],
   ready_for_review: ['mapping', 'submitting', 'cancelled'], needs_user: ['queued', 'mapping', 'paused', 'cancelled'], paused: ['queued', 'mapping', 'needs_user', 'cancelled'],
-  cancelled: [], submitting: ['confirmation_observed', 'submission_uncertain', 'submission_failed', 'needs_user'], confirmation_observed: [], submission_uncertain: [], submission_failed: [],
+  cancelled: [], submitting: ['confirmation_observed', 'submission_uncertain', 'submission_failed', 'needs_user'], confirmation_observed: [], submission_uncertain: ['confirmation_observed', 'needs_user'], submission_failed: [],
 }
 export function canTransition(from: TaskState, to: TaskState): boolean { return transitions[from].includes(to) }
 export function transitionTask(task: ApplicationTask, next: TaskState, message?: string): ApplicationTask {

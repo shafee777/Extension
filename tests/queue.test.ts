@@ -87,13 +87,29 @@ describe('application queue pause and recovery', () => {
   })
 
   it('recovers an interrupted submission as uncertain without leaving it approvable', () => {
-    const submitting = { ...task('submitting'), approvedRevision: 3 }
+    const submitting = { ...task('submitting'), approvedRevision: 3, submissionAttemptId: 'attempt-1' }
     const recovery = recoverInterruptedTasks([submitting])
     expect(recovery).toMatchObject({
       changed: true,
-      tasks: [{ state: 'submission_uncertain', approvedRevision: 3, outcome: expect.stringContaining('Check the website') }],
+      tasks: [{ state: 'submission_uncertain', approvedRevision: 3, submissionAttemptId: 'attempt-1', outcome: expect.stringContaining('Check the website') }],
     })
     expect(approvalMatches(recovery.tasks[0], 3)).toBe(false)
     expect(recoverInterruptedTasks(recovery.tasks).changed).toBe(false)
+  })
+
+  it('allows only late confirmation from an uncertain outcome and does not reopen approval', () => {
+    const uncertain = { ...task('submission_uncertain'), approvedRevision: 3, submissionAttemptId: 'attempt-1' }
+    const confirmed = transitionTask(uncertain, 'confirmation_observed')
+    expect(confirmed).toMatchObject({ state: 'confirmation_observed', approvedRevision: undefined, submissionAttemptId: 'attempt-1' })
+    expect(canTransition('submission_uncertain', 'submitting')).toBe(false)
+    expect(() => transitionTask(uncertain, 'submitting')).toThrow('Invalid application task transition')
+  })
+
+  it('allows an explicit user resolution to reopen review without approving submission', () => {
+    const uncertain = { ...task('submission_uncertain'), approvedRevision: 3, submissionAttemptId: 'attempt-1' }
+    const reopened = transitionTask(uncertain, 'needs_user', 'User confirmed prior attempt was not received.')
+    expect(reopened).toMatchObject({ state: 'needs_user', approvedRevision: undefined, submissionAttemptId: 'attempt-1' })
+    expect(approvalMatches(reopened, reopened.reviewRevision)).toBe(false)
+    expect(canTransition('submission_uncertain', 'submitting')).toBe(false)
   })
 })

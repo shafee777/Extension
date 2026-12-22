@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ApplicationTask } from '../src/shared/domain'
 
-type MessageListener = (raw: unknown, sender: { url?: string }, respond: (response: unknown) => void) => boolean | void
+type MessageListener = (raw: unknown, sender: { url?: string; tab?: { id?: number }; frameId?: number }, respond: (response: unknown) => void) => boolean | void
 
 function readyTask(overrides: Partial<ApplicationTask> = {}): ApplicationTask {
   return {
@@ -62,6 +62,29 @@ describe('service-worker application approval safety', () => {
     return response
   }
 
+  async function waitForAttempt(taskId = 'qa-004-task'): Promise<string> {
+    for (let step = 0; step < 12; step += 1) {
+      const attemptId = queue.find(task => task.id === taskId)?.submissionAttemptId
+      if (attemptId) return attemptId
+      await Promise.resolve()
+    }
+    throw new Error('Approval did not persist a submission attempt.')
+  }
+
+  function confirmAttempt(taskId: string, tabId: number, expectedUrl: string, submissionAttemptId: string, reviewRevision = 7) {
+    listener({ type: 'SUBMISSION_CONFIRMED', taskId, tabId, expectedUrl, submissionAttemptId, reviewRevision }, { url: expectedUrl, tab: { id: tabId }, frameId: 0 }, () => undefined)
+  }
+
+  function resolveUncertain(overrides: Record<string, unknown> = {}, senderUrl = 'chrome-extension://qa004extensionid/index.html') {
+    let listenerResponse!: (response: unknown) => void
+    const response = new Promise<unknown>(resolve => { listenerResponse = resolve })
+    const acceptedAsyncResponse = listener({ type: 'CONFIRM_UNCERTAIN_NOT_SUBMITTED', taskId: 'qa-004-task', tabId: 41, submissionAttemptId: 'uncertain-attempt', reviewRevision: 7, ...overrides }, { url: senderUrl }, listenerResponse)
+    expect(acceptedAsyncResponse).toBe(true)
+    return response
+  }
+
+  async function flushWorkerMessages() { for (let step = 0; step < 12; step += 1) await Promise.resolve() }
+
   beforeEach(async () => {
     vi.useFakeTimers()
     await installWorker()
@@ -84,6 +107,8 @@ describe('service-worker application approval safety', () => {
     expect(submitCalls).toHaveLength(1)
     expect(submitCalls[0][1]).toMatchObject({ expectedUrl: readyTask().url })
     expect(queue[0]).toMatchObject({ state: 'confirmation_observed', approvedRevision: 7 })
+    expect(queue[0].submissionAttemptId).toEqual(expect.any(String))
+    expect(submitCalls[0][1]).toMatchObject({ taskId: 'qa-004-task', submissionAttemptId: queue[0].submissionAttemptId, reviewRevision: 7 })
   })
 
   it('preserves prior task history and outcome when recording an approved task result', async () => {
@@ -157,6 +182,109 @@ describe('service-worker application approval safety', () => {
     expect(sendMessage.mock.calls.filter(([, message]) => message.type === 'SUBMIT_APPROVED')).toHaveLength(1)
   })
 
+  it('keeps a failed pre-dispatch tab lookup ready and sends no submit command', async () => {
+    getTab.mockRejectedValueOnce(new Error('The application tab is unavailable.'))
+    expect(await approve()).toMatchObject({ ok: false, error: 'The application tab is unavailable.' })
+    expect(queue[0]).toMatchObject({ state: 'ready_for_review' })
+    expect(sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('does not reuse a success phrase that was already present before the submit command', async () => {
+    sendMessage.mockImplementation(async (_tabId: number, message: { type: string }) => message.type === 'SUBMIT_APPROVED'
+      ? { ok: true, data: { started: true, confirmationPresentAtStart: true } }
+      : { ok: true, data: { title: 'Thank you for applying', jobDescription: '' } })
+    const approval = approve()
+    await vi.runAllTimersAsync()
+    expect(await approval).toMatchObject({ ok: true, task: { state: 'submission_uncertain' } })
+    expect(queue[0].outcome).toContain('outcome is unknown')
+    expect(sendMessage.mock.calls.filter(([, message]) => message.type === 'SUBMIT_APPROVED')).toHaveLength(1)
+  })
+
+  it('confirms a late success for the same attempt after the initial 2.5-second check', async () => {
+    sendMessage.mockImplementation(async (_tabId: number, message: { type: string }) => message.type === 'SUBMIT_APPROVED'
+      ? { ok: true, data: { started: true } }
+      : { ok: true, data: { title: 'Application in progress', jobDescription: '' } })
+    const approval = approve()
+    const attemptId = await waitForAttempt()
+    await vi.advanceTimersByTimeAsync(2500)
+    expect(await approval).toMatchObject({ ok: true, task: { state: 'submission_uncertain', submissionAttemptId: attemptId } })
+
+    confirmAttempt('qa-004-task', 41, readyTask().url, attemptId)
+    await flushWorkerMessages()
+    expect(queue[0]).toMatchObject({ state: 'confirmation_observed', submissionAttemptId: attemptId, approvedRevision: 7 })
+    expect(queue[0].outcome).toContain('Visible success confirmation')
+    expect(sendMessage.mock.calls.filter(([, message]) => message.type === 'SUBMIT_APPROVED')).toHaveLength(1)
+  })
+
+  it('does not let an old confirmation update a cancelled task', async () => {
+    const approval = approve()
+    const attemptId = await waitForAttempt()
+    queue[0] = { ...queue[0], state: 'cancelled' }
+    confirmAttempt('qa-004-task', 41, readyTask().url, attemptId)
+    await flushWorkerMessages()
+    expect(queue[0]).toMatchObject({ state: 'cancelled', submissionAttemptId: attemptId })
+    await vi.runAllTimersAsync()
+    await approval
+    expect(queue[0].state).toBe('cancelled')
+  })
+
+  it('ignores a stale response for a newer submission attempt and revision', async () => {
+    const approval = approve()
+    const oldAttemptId = await waitForAttempt()
+    queue[0] = { ...queue[0], state: 'submitting', submissionAttemptId: 'newer-attempt-id', reviewRevision: 8, approvedRevision: 8 }
+    confirmAttempt('qa-004-task', 41, readyTask().url, oldAttemptId)
+    await flushWorkerMessages()
+    expect(queue[0]).toMatchObject({ state: 'submitting', submissionAttemptId: 'newer-attempt-id', reviewRevision: 8, approvedRevision: 8 })
+    await vi.runAllTimersAsync()
+    await approval
+    expect(queue[0]).toMatchObject({ state: 'submitting', submissionAttemptId: 'newer-attempt-id' })
+  })
+
+  it('requires an explicit, current user decision to reopen an uncertain task for review', async () => {
+    await installWorker([readyTask({ state: 'submission_uncertain', approvedRevision: 7, submissionAttemptId: 'uncertain-attempt', outcome: 'Check the website.' })])
+    expect(await resolveUncertain()).toMatchObject({ ok: true, task: { state: 'needs_user', reviewRevision: 8, approvedRevision: undefined, submissionAttemptId: 'uncertain-attempt' } })
+    expect(queue[0].outcome).toContain('explicitly confirmed')
+    expect(sendMessage).not.toHaveBeenCalled()
+    confirmAttempt('qa-004-task', 41, readyTask().url, 'uncertain-attempt')
+    await flushWorkerMessages()
+    expect(queue[0].state).toBe('needs_user')
+    expect(await approve()).toMatchObject({ ok: false, error: expect.stringMatching(/stale|already being processed/) })
+    expect(queue[0].state).toBe('needs_user')
+  })
+
+  it('rejects user recovery after a matching late confirmation has already arrived', async () => {
+    await installWorker([readyTask({ state: 'submission_uncertain', approvedRevision: 7, submissionAttemptId: 'uncertain-attempt' })])
+    confirmAttempt('qa-004-task', 41, readyTask().url, 'uncertain-attempt')
+    await flushWorkerMessages()
+    expect(queue[0].state).toBe('confirmation_observed')
+    expect(await resolveUncertain()).toMatchObject({ ok: false, error: expect.stringContaining('uncertain submission changed') })
+    expect(queue[0].state).toBe('confirmation_observed')
+    expect(sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('rejects explicit uncertainty recovery after the task URL changes', async () => {
+    await installWorker([readyTask({ state: 'submission_uncertain', approvedRevision: 7, submissionAttemptId: 'uncertain-attempt' })])
+    tabUrl = `${readyTask().url}?step=2`
+    expect(await resolveUncertain()).toMatchObject({ ok: false, error: expect.stringContaining('Return to the reviewed page') })
+    expect(queue[0].state).toBe('submission_uncertain')
+    expect(sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('uses distinct submission attempt identities for distinct applications', async () => {
+    const second = readyTask({ id: 'qa-004-task-2', tabId: 42 })
+    await installWorker([readyTask(), second])
+    const firstApproval = approve()
+    const firstAttemptId = await waitForAttempt('qa-004-task')
+    await vi.runAllTimersAsync()
+    await firstApproval
+    const secondApproval = approve({ taskId: second.id, tabId: second.tabId })
+    const secondAttemptId = await waitForAttempt(second.id)
+    expect(secondAttemptId).toEqual(expect.any(String))
+    expect(secondAttemptId).not.toBe(firstAttemptId)
+    await vi.runAllTimersAsync()
+    await secondApproval
+  })
+
   it.each([
     ['explicit endpoint rejection', { title: 'Submission response not confirmed', jobDescription: 'The local endpoint returned HTTP 422.' }],
     ['server error', { title: 'Submission response not confirmed', jobDescription: 'The local endpoint returned HTTP 500.' }],
@@ -169,14 +297,18 @@ describe('service-worker application approval safety', () => {
     const response = approve()
     await vi.runAllTimersAsync()
     expect(await response).toMatchObject({ ok: true, task: { state: 'submission_uncertain' } })
-    expect(queue[0].outcome).toMatch(/Confirmation was not observed/)
+    expect(queue[0].outcome).toMatch(/No confirmation was visible/)
     expect(sendMessage.mock.calls.filter(([, message]) => message.type === 'SUBMIT_APPROVED')).toHaveLength(1)
   })
 
   it('recovers a persisted submitting task to uncertain without dispatching on worker startup', async () => {
-    await installWorker([readyTask({ state: 'submitting', approvedRevision: 7 })])
+    await installWorker([readyTask({ state: 'submitting', approvedRevision: 7, submissionAttemptId: 'persisted-attempt' })])
     for (let step = 0; step < 6; step += 1) await Promise.resolve()
-    expect(queue[0]).toMatchObject({ state: 'submission_uncertain', approvedRevision: 7, outcome: expect.stringContaining('Check the website') })
+    expect(queue[0]).toMatchObject({ state: 'submission_uncertain', approvedRevision: 7, submissionAttemptId: 'persisted-attempt', outcome: expect.stringContaining('Check the website') })
+    expect(sendMessage).not.toHaveBeenCalled()
+    confirmAttempt('qa-004-task', 41, readyTask().url, 'persisted-attempt')
+    await flushWorkerMessages()
+    expect(queue[0]).toMatchObject({ state: 'confirmation_observed', approvedRevision: 7, submissionAttemptId: 'persisted-attempt' })
     expect(sendMessage).not.toHaveBeenCalled()
   })
 })

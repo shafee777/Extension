@@ -30,7 +30,7 @@ export interface ReusableAnswer {
 export type TaskState = 'queued' | 'detecting' | 'extracting' | 'mapping' | 'knowledge_lookup' | 'generating' | 'filling' | 'validating' | 'ready_for_review' | 'needs_user' | 'paused' | 'cancelled' | 'submitting' | 'confirmation_observed' | 'submission_uncertain' | 'submission_failed'
 export interface ApplicationTask {
   id: string; tabId: number; url: string; company: string; title: string; jobDescription?: string; ats: string; engine: string; state: TaskState; fields: DetectedField[]; selectedResumeId?: string
-  createdAt: string; updatedAt: string; reviewRevision: number; approvedRevision?: number; message?: string; outcome?: string
+  createdAt: string; updatedAt: string; reviewRevision: number; approvedRevision?: number; submissionAttemptId?: string; message?: string; outcome?: string
 }
 export interface ProviderConfig { id: string; provider: 'openai' | 'gemini' | 'claude' | 'mock'; model: string; endpoint?: string; apiKey: string; createdAt: string }
 export interface AppSettings { activeProviderId: string; providerConfigs: ProviderConfig[]; reuseNonSensitiveAnswers: boolean }
