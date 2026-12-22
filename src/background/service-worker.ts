@@ -73,7 +73,7 @@ chrome.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
     try {
       const expectedFields = task.fields.map(f => ({ elementRef: f.elementRef, value: f.value, ...(f.checked !== undefined ? { checked: f.checked } : {}), ...(f.optionValue !== undefined ? { optionValue: f.optionValue } : {}) }))
       dispatchAttempted = true
-      const result = await chrome.tabs.sendMessage(task.tabId, { type: 'SUBMIT_APPROVED', expectedFields }) as { ok: boolean; data?: { started: boolean; reason?: string } }
+      const result = await chrome.tabs.sendMessage(task.tabId, { type: 'SUBMIT_APPROVED', expectedFields, expectedUrl: task.url }) as { ok: boolean; data?: { started: boolean; reason?: string } }
       if (!result?.ok || !result.data?.started) {
         Object.assign(task, rejectSubmissionPreflight(task, result?.data?.reason || 'The page did not match the reviewed application. Review it again before submission.'))
         await saveQueue(await getQueue().then(current => current.map(t => t.id === task.id ? task : t))); respond({ ok: true, task }); return

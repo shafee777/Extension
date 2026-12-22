@@ -21,7 +21,7 @@ describe('service-worker application approval safety', () => {
   async function installWorker(initialQueue: ApplicationTask[] = [readyTask()]) {
     vi.resetModules()
     queue = structuredClone(initialQueue)
-    tabUrl = queue[0]?.url ?? readyTask().url
+    tabUrl = queue.find(item => item.id === 'qa-004-task')?.url ?? queue[0]?.url ?? readyTask().url
     sendMessage = vi.fn(async (_tabId: number, message: { type: string }) => message.type === 'SUBMIT_APPROVED'
       ? { ok: true, data: { started: true } }
       : { ok: true, data: { title: 'Thank you for applying', jobDescription: '' } })
@@ -80,8 +80,21 @@ describe('service-worker application approval safety', () => {
 
     await vi.runAllTimersAsync()
     expect(await first).toMatchObject({ ok: true, task: { state: 'confirmation_observed', reviewRevision: 7 } })
-    expect(sendMessage.mock.calls.filter(([, message]) => message.type === 'SUBMIT_APPROVED')).toHaveLength(1)
+    const submitCalls = sendMessage.mock.calls.filter(([, message]) => message.type === 'SUBMIT_APPROVED')
+    expect(submitCalls).toHaveLength(1)
+    expect(submitCalls[0][1]).toMatchObject({ expectedUrl: readyTask().url })
     expect(queue[0]).toMatchObject({ state: 'confirmation_observed', approvedRevision: 7 })
+  })
+
+  it('preserves prior task history and outcome when recording an approved task result', async () => {
+    const prior = readyTask({ id: 'qa-004-prior', tabId: 40, state: 'submission_uncertain', outcome: 'Earlier result requires manual check.' })
+    await installWorker([prior, readyTask()])
+    const request = approve()
+    await vi.runAllTimersAsync()
+    await request
+    expect(queue).toHaveLength(2)
+    expect(queue[0]).toMatchObject({ id: 'qa-004-prior', state: 'submission_uncertain', outcome: 'Earlier result requires manual check.' })
+    expect(queue[1]).toMatchObject({ id: 'qa-004-task', state: 'confirmation_observed' })
   })
 
   it('rejects approval after cancellation without reading or messaging the tab', async () => {
@@ -158,5 +171,12 @@ describe('service-worker application approval safety', () => {
     expect(await response).toMatchObject({ ok: true, task: { state: 'submission_uncertain' } })
     expect(queue[0].outcome).toMatch(/Confirmation was not observed/)
     expect(sendMessage.mock.calls.filter(([, message]) => message.type === 'SUBMIT_APPROVED')).toHaveLength(1)
+  })
+
+  it('recovers a persisted submitting task to uncertain without dispatching on worker startup', async () => {
+    await installWorker([readyTask({ state: 'submitting', approvedRevision: 7 })])
+    for (let step = 0; step < 6; step += 1) await Promise.resolve()
+    expect(queue[0]).toMatchObject({ state: 'submission_uncertain', approvedRevision: 7, outcome: expect.stringContaining('Check the website') })
+    expect(sendMessage).not.toHaveBeenCalled()
   })
 })

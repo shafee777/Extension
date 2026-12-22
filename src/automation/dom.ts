@@ -129,7 +129,8 @@ export function validatePage(): { valid: boolean; issues: string[] } {
   })
   return { valid: issues.length === 0, issues: [...new Set(issues)] }
 }
-export function submitPage(expectedFields: Array<{ elementRef: string; value: string; checked?: boolean; optionValue?: string }>): { started: boolean; reason?: string } {
+export function submitPage(expectedFields: Array<{ elementRef: string; value: string; checked?: boolean; optionValue?: string }>, expectedUrl = location.href): { started: boolean; reason?: string } {
+  if (location.href !== expectedUrl) return { started: false, reason: 'The application URL changed after review. Re-scan and review the current page.' }
   if (document.querySelector('[class*="captcha" i], iframe[src*="captcha" i], [id*="captcha" i]')) return { started: false, reason: 'CAPTCHA detected. Complete it manually before continuing.' }
   if (document.querySelector('input[type="password"]')) return { started: false, reason: 'Login or password field detected. Sign in manually and review the page.' }
   const form = fieldElements().map(el => el.form).find((candidate): candidate is HTMLFormElement => !!candidate)

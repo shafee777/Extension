@@ -112,6 +112,16 @@ describe('safe fill, validation and submission boundary', () => {
     const ref = scanPage().fields[0].elementRef
     expect(submitPage([{ elementRef: ref, value: 'Reviewed value' }])).toMatchObject({ started: false, reason: expect.stringContaining('changed') })
   })
+  it('rejects a URL change at the content-script preflight even if the form is unchanged', () => {
+    document.body.innerHTML = '<form id="application_form"><input name="name" value="Ada"><button type="submit">Submit</button></form>'
+    const expectedUrl = location.href
+    const expected = reviewedFields()
+    const requestSubmit = vi.spyOn(document.querySelector('form')!, 'requestSubmit').mockImplementation(() => undefined)
+    history.pushState({}, '', `${location.pathname}?review-step=2`)
+    expect(submitPage(expected, expectedUrl)).toMatchObject({ started: false, reason: expect.stringContaining('URL changed') })
+    expect(requestSubmit).not.toHaveBeenCalled()
+    history.replaceState({}, '', location.pathname)
+  })
   it('rejects a changed DOM value instead of preferring a stale page value', () => {
     document.body.innerHTML = '<form id="application_form"><input name="project" value="Old"><button type="submit">Submit</button></form>'
     const form = document.querySelector('form')!
