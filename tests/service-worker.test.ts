@@ -171,6 +171,13 @@ describe('service-worker application approval safety', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1)
   })
 
+  it('preserves a content-script rejection message when preflight cannot start', async () => {
+    sendMessage.mockImplementationOnce(async () => ({ ok: false, error: 'Invalid page operation.' }))
+    expect(await approve()).toMatchObject({ ok: true, task: { state: 'needs_user', reviewRevision: 8, approvedRevision: undefined, outcome: expect.stringContaining('Invalid page operation.') } })
+    expect(queue[0]).toMatchObject({ state: 'needs_user', reviewRevision: 8, approvedRevision: undefined, outcome: expect.stringContaining('Invalid page operation.') })
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+  })
+
   it('records an uncertain outcome after a lost response and rejects a later retry', async () => {
     sendMessage.mockRejectedValueOnce(new Error('Connection closed after request dispatch.'))
     expect(await approve()).toMatchObject({ ok: true, task: { state: 'submission_uncertain' } })

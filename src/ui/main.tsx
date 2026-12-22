@@ -7,6 +7,7 @@ import { canTransition, transitionTask } from '../application/queue'
 import { clearAll, exportAll, getAnswers, getProfile, getQueue, getSettings, saveAnswers, saveProfile, saveQueue, saveSettings } from '../persistence/store'
 import type { PageScan } from '../automation/dom'
 import { taskForCurrentTab } from './current-tab'
+import { sendPageScan } from './page-messaging'
 import './style.css'
 
 type Section = 'application' | 'queue' | 'profile' | 'knowledge' | 'providers' | 'settings'
@@ -82,8 +83,7 @@ function App() {
     try {
       const url = new URL(tab.url); const granted = await chrome.permissions.request({ origins: [`${url.protocol}//${url.hostname}/*`] })
       if (!granted) { notify('Site access was not granted.'); return }
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] })
-      const response = await chrome.tabs.sendMessage(tab.id, { type: 'SCAN' }) as { ok: boolean; data?: PageScan }
+      const response = await sendPageScan(tab.id, { type: 'SCAN' }, (tabId, message) => chrome.tabs.sendMessage(tabId, message), details => chrome.scripting.executeScript(details)) as { ok: boolean; data?: PageScan }
       if (!response?.ok || !response.data) throw new Error('The page could not be inspected. Reload the page and try again.')
       const scan = response.data
       if (!scan.relevant) { notify('No application form was detected on this page.'); return }

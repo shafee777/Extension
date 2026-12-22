@@ -165,9 +165,10 @@ chrome.runtime.onMessage.addListener((raw: unknown, sender, respond) => {
       const expectedFields = task.fields.map(f => ({ elementRef: f.elementRef, value: f.value, ...(f.checked !== undefined ? { checked: f.checked } : {}), ...(f.optionValue !== undefined ? { optionValue: f.optionValue } : {}) }))
       const result = await chrome.tabs.sendMessage(task.tabId, { type: 'SUBMIT_APPROVED', expectedFields, expectedUrl: task.url, taskId: task.id, submissionAttemptId: task.submissionAttemptId, reviewRevision: task.approvedRevision }) as { ok: boolean; data?: { started: boolean; reason?: string; confirmationPresentAtStart?: boolean } }
       if (!result?.ok || !result.data?.started) {
-        Object.assign(task, rejectSubmissionPreflight(task, result?.data?.reason || 'The page did not match the reviewed application. Review it again before submission.'))
+        const rejectionReason = result?.data?.reason || (!result?.ok ? (result as { error?: string } | undefined)?.error : undefined) || 'The page did not match the reviewed application. Review it again before submission.'
+        Object.assign(task, rejectSubmissionPreflight(task, rejectionReason))
         task.submissionAttemptId = undefined
-        task.outcome = `Submission was not dispatched because preflight rejected the page: ${result?.data?.reason || 'The page did not match the reviewed application.'}`
+        task.outcome = `Submission was not dispatched because preflight rejected the page: ${rejectionReason}`
         await saveQueue(await getQueue().then(current => current.map(t => t.id === task.id ? task : t))); respond({ ok: true, task }); return
       }
       await delay(initialConfirmationCheckMs)
