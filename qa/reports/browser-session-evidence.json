@@ -1,0 +1,106 @@
+{
+  "fixtureUrl": "http://127.0.0.1:55302/application",
+  "profileDir": "C:\\Users\\shafe\\AppData\\Local\\Temp\\it-apply-qa-b6a06466-29df-4daa-9d9b-80a15a1e2323",
+  "checks": [
+    {
+      "id": "A1",
+      "status": "PASS",
+      "detail": "MV3 extension loaded in isolated Chromium profile; service worker chrome-extension://afadmimfenmhadaefpemkhgpmbjddlin/background.js"
+    },
+    {
+      "id": "A3",
+      "status": "PASS",
+      "detail": "Actual unpacked extension popup entry rendered profile view at chrome-extension://afadmimfenmhadaefpemkhgpmbjddlin/popup.html"
+    },
+    {
+      "id": "E10",
+      "status": "PASS",
+      "detail": "Synthetic profile persisted: firstName=QA-Synthetic; education=1; resume metadata=mock-resume.pdf. No bytes uploaded."
+    },
+    {
+      "id": "E11",
+      "status": "PASS",
+      "detail": "Profile survived extension-page reload; observed value=QA-Synthetic"
+    },
+    {
+      "id": "A11",
+      "status": "PASS",
+      "detail": "Empty application state displayed: true"
+    },
+    {
+      "id": "A5",
+      "status": "PASS",
+      "detail": "Queue navigation rendered heading Application queue"
+    },
+    {
+      "id": "A5",
+      "status": "PASS",
+      "detail": "Answers navigation rendered heading Reusable answers"
+    },
+    {
+      "id": "A5",
+      "status": "PASS",
+      "detail": "AI navigation rendered heading AI providers"
+    },
+    {
+      "id": "A5",
+      "status": "PASS",
+      "detail": "Settings navigation rendered heading Settings & data"
+    },
+    {
+      "id": "G10",
+      "status": "PASS",
+      "detail": "Default local mock provider test result observed in actual extension UI."
+    },
+    {
+      "id": "G25",
+      "status": "PASS",
+      "detail": "No external HTTP requests during mock test; observed 0."
+    },
+    {
+      "id": "G24",
+      "status": "PASS",
+      "detail": "Provider page displays storage limitation disclosure=true"
+    },
+    {
+      "id": "A4",
+      "status": "PARTIAL",
+      "detail": "Side panel API presence=true; full native panel visibility was not reliably observable in headless Chromium."
+    },
+    {
+      "id": "B14",
+      "status": "BLOCKED",
+      "detail": "Optional host permission before=false, after user-gesture scan=false; notices=[]"
+    },
+    {
+      "id": "J1",
+      "status": "BLOCKED",
+      "detail": "Local application scan did not proceed because optional host permission was unavailable in the headless browser flow."
+    },
+    {
+      "id": "I4",
+      "status": "FAIL",
+      "detail": "Ready-for-review pause: stored state=ready_for_review; new browser errors=1"
+    },
+    {
+      "id": "M12",
+      "status": "PASS",
+      "detail": "Storage inspection was limited to synthetic data; no provider credentials were entered."
+    },
+    {
+      "id": "M9",
+      "status": "PARTIAL",
+      "detail": "Isolated world verified structurally by actual extension load; no hostile page-script adversarial test run."
+    }
+  ],
+  "consoleErrors": [
+    "extension: Invalid application task transition: ready_for_review → paused"
+  ],
+  "extensionId": "afadmimfenmhadaefpemkhgpmbjddlin",
+  "chromeVersion": "161.0.8219.4",
+  "pages": [
+    "about:blank",
+    "http://127.0.0.1:55302/application",
+    "chrome-extension://afadmimfenmhadaefpemkhgpmbjddlin/popup.html"
+  ]
+}

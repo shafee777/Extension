@@ -1,0 +1,101 @@
+{
+  "run": "QA-003R",
+  "date": "2026-12-22",
+  "browser": "Microsoft Edge 159.0.4402.72",
+  "extensionId": "afadmimfenmhadaefpemkhgpmbjddlin",
+  "fixture": "http://127.0.0.1:57580/application",
+  "endpointRecords": [],
+  "observedErrors": [],
+  "queue": {
+    "id": "e94970eb-c9f3-4778-a9e8-80e5c5249705",
+    "state": "needs_user",
+    "reviewRevision": 11,
+    "tabId": 394777898,
+    "url": "http://127.0.0.1:57580/application",
+    "message": "A reviewed field changed after approval. Re-scan and review the application again.",
+    "fields": [
+      {
+        "label": "Project",
+        "value": "QA-003R approved value",
+        "mappedValue": "QA-003R approved value",
+        "status": "filled",
+        "elementRef": "field-1"
+      },
+      {
+        "label": "Phone",
+        "value": "+81 3 1234 5678",
+        "mappedValue": "+81 3 1234 5678",
+        "status": "filled",
+        "elementRef": "field-2"
+      },
+      {
+        "label": "Willing to relocate",
+        "value": "yes",
+        "mappedValue": "yes",
+        "checked": true,
+        "status": "filled",
+        "elementRef": "field-3"
+      },
+      {
+        "label": "Internship",
+        "value": "",
+        "checked": false,
+        "status": "needs_input",
+        "elementRef": "field-4"
+      },
+      {
+        "label": "Co-op",
+        "value": "co-op",
+        "mappedValue": "co-op",
+        "checked": true,
+        "status": "filled",
+        "elementRef": "field-5"
+      },
+      {
+        "label": "Optional",
+        "value": "post-review mutation",
+        "status": "needs_input",
+        "elementRef": "field-6"
+      }
+    ]
+  },
+  "actualForm": [
+    {
+      "name": "project",
+      "type": "text",
+      "value": "QA-003R approved value",
+      "checked": false
+    },
+    {
+      "name": "phone",
+      "type": "tel",
+      "value": "+81 3 1234 5678",
+      "checked": false
+    },
+    {
+      "name": "relocate",
+      "type": "checkbox",
+      "value": "yes",
+      "checked": true
+    },
+    {
+      "name": "program",
+      "type": "radio",
+      "value": "internship",
+      "checked": false
+    },
+    {
+      "name": "program",
+      "type": "radio",
+      "value": "co-op",
+      "checked": true
+    },
+    {
+      "name": "optional",
+      "type": "text",
+      "value": "post-review mutation",
+      "checked": false
+    }
+  ],
+  "endpointLogUrl": "http://127.0.0.1:57580/records"
+}

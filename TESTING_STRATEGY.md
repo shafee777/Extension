@@ -1,0 +1,9 @@
+# Testing Strategy
+
+Testing is mandatory for implementation milestones. Use Vitest for domain/unit and integration tests, local HTML fixtures plus Playwright/Chromium for browser behavior, and mock provider/API responses. Never rely solely on live job websites.
+
+Unit: URL/ATS signals and false positives; confidence; field classification/mapping; knowledge normalization, category, sensitive freshness; provider selection/response validation; queue transitions/retry; approval invalidation and submission evidence. Integration: adapter/universal canonical compatibility; provider repositories; persistence migrations/recovery; tab lifecycle; message validation; tracker mock. Browser fixtures: ordinary, React-controlled, multi-step, conditional, custom select, upload, unknown, supported signature, unsupported ATS, CAPTCHA, navigation, stale tab, worker restart.
+
+End-to-end: detect → choose engine → extract → profile/map → knowledge lookup → AI draft → fill → validate → edit/review → per-app explicit approval → evidence result. Negative: low-confidence/wrong mapping, missing profile, malformed AI, invalid key/rate limit/network failure, unsupported frame/form, permission denial, duplicate queue task, navigation/restart, submit uncertainty, and verify no submission absent approval. Assert that a clicked button alone never produces confirmed status.
+
+Before claiming adapter support, run browser-level fixture validation. `npm test` currently runs 23 focused tests; `npm run test:browser` builds and exercises the extension UI/content bundle against local fixtures, and `node scripts/installed-extension-smoke.mjs` loads the actual unpacked MV3 extension in Chromium. These checks do not exercise real ATS sites, live provider keys, or the Intern Tracker API. Report exact commands/results and untested limitations. Do not use fabricated production success evidence.

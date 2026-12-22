@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Intern Tracker AI Apply",
+  "version": "0.1.0",
+  "description": "Prepare job applications from verified information and review every answer before submission.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "sidePanel", "scripting", "activeTab", "tabs"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Open Intern Tracker Apply", "default_popup": "popup.html" },
+  "side_panel": { "default_path": "index.html" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://api.openai.com https://generativelanguage.googleapis.com https://api.anthropic.com http://localhost:* http://127.0.0.1:*" }
+}
